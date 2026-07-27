@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>কানামাছি ধরার খেলা</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Segoe UI', 'Noto Sans Bengali', Arial, sans-serif;
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .card {
+    background: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    padding: 24px;
+    width: 100%;
+    max-width: 640px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 22px;
+    margin: 0 0 4px;
+    color: #1e293b;
+  }
+  p.sub {
+    text-align: center;
+    margin: 0 0 16px;
+    color: #64748b;
+    font-size: 14px;
+  }
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .stat {
+    background: #f1f5f9;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    color: #475569;
+  }
+  .stat b {
+    font-size: 18px;
+    color: #0f172a;
+    margin-left: 6px;
+  }
+  button#startBtn {
+    background: #4f46e5;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  button#startBtn:hover { background: #4338ca; }
+  button#startBtn:active { transform: scale(0.97); }
+  button#startBtn:disabled { background: #a5b4fc; cursor: default; }
+
+  #field {
+    position: relative;
+    width: 100%;
+    height: 380px;
+    background: repeating-linear-gradient(45deg, #eef2ff, #eef2ff 10px, #e0e7ff 10px, #e0e7ff 20px);
+    border-radius: 14px;
+    border: 2px solid #c7d2fe;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    padding: 20px;
+    background: rgba(255,255,255,0.6);
+    backdrop-filter: blur(2px);
+  }
+  .overlay-emoji { font-size: 40px; }
+  .overlay p {
+    margin: 0;
+    color: #475569;
+    font-size: 14px;
+    max-width: 320px;
+  }
+  .target {
+    position: absolute;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 26px;
+    user-select: none;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    transition: left 0.9s linear, top 0.9s linear, transform 0.15s, opacity 0.15s;
+  }
+  .result {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #64748b;
+    text-align: center;
+    min-height: 18px;
+  }
+  .footer-note {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>কানামাছি ধরার খেলা</h1>
+  <p class="sub">চোখ বেঁধে বন্ধুদের ধরার মতো — নড়তে থাকা মুখগুলো সময়ের মধ্যে ক্লিক/ট্যাপ করে ধরো!</p>
+
+  <div class="stats">
+    <div class="stat">স্কোর <b id="score">0</b></div>
+    <div class="stat">সময় <b id="time">30</b>s</div>
+    <div class="stat">হাই স্কোর <b id="highScore">0</b></div>
+    <button id="startBtn">শুরু করো</button>
+  </div>
+
+  <div id="field">
+    <div class="overlay" id="overlayMsg">
+      <div class="overlay-emoji">🙈</div>
+      <p>শুরু বোতাম চাপো, তারপর যত বন্ধুকে পারো ধরে ফেলো ৩০ সেকেন্ডের মধ্যে।</p>
+    </div>
+  </div>
+
+  <div class="result" id="resultMsg"></div>
+  <div class="footer-note">কানামাছি — Blind Man's Buff, click/catch style</div>
+</div>
+
+<script>
+(function(){
+  const field = document.getElementById('field');
+  const scoreEl = document.getElementById('score');
+  const timeEl = document.getElementById('time');
+  const highScoreEl = document.getElementById('highScore');
+  const startBtn = document.getElementById('startBtn');
+  const overlay = document.getElementById('overlayMsg');
+  const resultMsg = document.getElementById('resultMsg');
+
+  let score = 0, timeLeft = 30, gameTimer = null, spawnTimer = null, running = false;
+  let highScore = 0;
+  try {
+    highScore = parseInt(localStorage.getItem('kanamachi_highscore') || '0', 10);
+  } catch(e) { highScore = 0; }
+  highScoreEl.textContent = highScore;
+
+  const emojis = ['😀','😄','🐱','🏃','🐰','🦊','😺','🙂'];
+  const colors = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4','#f97316'];
+
+  function randPos(size){
+    const w = Math.max(0, field.clientWidth - size);
+    const h = Math.max(0, field.clientHeight - size);
+    return { x: Math.random()*w, y: Math.random()*h };
+  }
+
+  function spawnTarget(){
+    if(!running) return;
+    const size = 56;
+    const el = document.createElement('div');
+    el.className = 'target';
+    const bg = colors[Math.floor(Math.random()*colors.length)];
+    const emoji = emojis[Math.floor(Math.random()*emojis.length)];
+    const pos = randPos(size);
+    el.style.width = size + 'px';
+    el.style.height = size + 'px';
+    el.style.left = pos.x + 'px';
+    el.style.top = pos.y + 'px';
+    el.style.background = bg;
+    el.textContent = emoji;
+    field.appendChild(el);
+
+    const moveInterval = setInterval(function(){
+      if(!running || !el.parentNode){ clearInterval(moveInterval); return; }
+      const p = randPos(size);
+      el.style.left = p.x + 'px';
+      el.style.top = p.y + 'px';
+    }, 850);
+
+    const lifeTimeout = setTimeout(function(){
+      clearInterval(moveInterval);
+      if(el.parentNode) el.remove();
+    }, 2500);
+
+    function catchTarget(e){
+      e.preventDefault();
+      if(!running) return;
+      clearInterval(moveInterval);
+      clearTimeout(lifeTimeout);
+      score += 1;
+      scoreEl.textContent = score;
+      el.style.transform = 'scale(1.5)';
+      el.style.opacity = '0';
+      setTimeout(function(){ if(el.parentNode) el.remove(); }, 150);
+    }
+    el.addEventListener('click', catchTarget);
+    el.addEventListener('touchstart', catchTarget, {passive:false});
+  }
+
+  function clearField(){
+    Array.from(field.children).forEach(function(child){
+      if(child.id !== 'overlayMsg') child.remove();
+    });
+  }
+
+  function startGame(){
+    score = 0; timeLeft = 30;
+    scoreEl.textContent = score;
+    timeEl.textContent = timeLeft;
+    resultMsg.textContent = '';
+    overlay.style.display = 'none';
+    clearField();
+    running = true;
+    startBtn.disabled = true;
+    startBtn.textContent = 'চলছে...';
+
+    spawnTimer = setInterval(spawnTarget, 650);
+    spawnTarget();
+
+    gameTimer = setInterval(function(){
+      timeLeft -= 1;
+      timeEl.textContent = timeLeft;
+      if(timeLeft <= 0){
+        endGame();
+      }
+    }, 1000);
+  }
+
+  function endGame(){
+    running = false;
+    clearInterval(gameTimer);
+    clearInterval(spawnTimer);
+    clearField();
+    startBtn.disabled = false;
+    startBtn.textContent = 'আবার খেলো';
+
+    if(score > highScore){
+      highScore = score;
+      highScoreEl.textContent = highScore;
+      try { localStorage.setItem('kanamachi_highscore', String(highScore)); } catch(e) {}
+      resultMsg.textContent = 'নতুন হাই স্কোর! তুমি ' + score + ' জনকে ধরেছ। 🎉';
+    } else {
+      resultMsg.textContent = 'খেলা শেষ! তুমি ' + score + ' জনকে ধরেছ।';
+    }
+
+    overlay.style.display = 'flex';
+    overlay.innerHTML = '<div class="overlay-emoji">🏆</div><p>তোমার স্কোর: ' + score + '। আবার খেলতে উপরের বোতাম চাপো।</p>';
+  }
+
+  startBtn.addEventListener('click', startGame);
+})();
+</script>
+</body>
+</html>
